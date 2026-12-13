@@ -220,7 +220,8 @@ router.post(
         ipAddress: req.ip,
       });
 
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+      // FRONTEND_URL may hold a comma-separated allow-list (used for CORS); links use the first entry.
+      const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/+$/, '');
       res.json({
         card,
         rawToken,
