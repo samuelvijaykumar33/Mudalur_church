@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 export default function WebRegisterRedirect() {
   const router = useRouter();
   useEffect(() => {
-    router.replace('/admin');
+    router.replace('/admin/login');
   }, [router]);
   return null;
 }

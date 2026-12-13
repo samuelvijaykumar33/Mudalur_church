@@ -50,7 +50,7 @@ export function Footer() {
             <Link href="/songs" className="hover:text-[#D4AF37]">Songs &amp; Hymns</Link>
             <Link href="/events" className="hover:text-[#D4AF37]">Events &amp; Festivals</Link>
             <Link href="/gallery" className="hover:text-[#D4AF37]">Photo Gallery</Link>
-            <Link href="/login" className="hover:text-[#D4AF37]">Member Portal</Link>
+            <Link href="/install" className="hover:text-[#D4AF37]">Member App</Link>
           </div>
         </div>
       </div>

@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Shield, Lock, User, RefreshCw } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, describeApiError } from '@/lib/api';
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -12,10 +12,19 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [slow, setSlow] = useState(false);
+
+  // Free-tier backends can take ~30-50s to wake up. Tell the user instead of looking frozen.
+  useEffect(() => {
+    if (!loading) return;
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [loading]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSlow(false);
     setLoading(true);
     try {
       const res = await api.post('/auth/admin/login', { username, password });
@@ -34,8 +43,7 @@ export default function AdminLoginPage() {
         router.push(res.data.redirectTo || '/admin');
       }
     } catch (err: unknown) {
-      const errObj = err as { response?: { data?: { error?: string } } };
-      setError(errObj?.response?.data?.error || 'Invalid admin credentials.');
+      setError(describeApiError(err, 'Invalid admin credentials.'));
     } finally {
       setLoading(false);
     }
@@ -110,10 +118,16 @@ export default function AdminLoginPage() {
             </button>
           </form>
 
+          {slow && (
+            <p className="mt-4 text-center text-xs text-[#0B1F3A]/60" role="status">
+              Still working — the server may be waking up. This can take up to a minute.
+            </p>
+          )}
+
           <div className="mt-6 pt-5 border-t border-gray-100 text-center text-xs text-[#0B1F3A]/70">
-            Not an admin?{' '}
-            <Link href="/login" className="font-semibold text-[#0B1F3A] hover:text-[#B8860B] underline">
-              Member Login
+            Church members use the Church Connect mobile app.{' '}
+            <Link href="/install" className="font-semibold text-[#0B1F3A] hover:text-[#B8860B] underline">
+              Get the app
             </Link>
           </div>
         </div>

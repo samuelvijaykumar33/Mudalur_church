@@ -1,7 +1,7 @@
 'use client';
 
 import { API_BASE_URL } from '@/lib/apiConfig';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Users,
@@ -12,7 +12,7 @@ import {
   Download,
   LogOut,
 } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, describeApiError } from '@/lib/api';
 import { MembersFamiliesPanel } from '@/components/MembersFamiliesPanel';
 
 interface Stats {
@@ -261,16 +261,48 @@ export default function AdminDashboard() {
   const [newAnnouncement, setNewAnnouncement] = useState({ title: '', content: '', category: 'General' });
   const [newFestival, setNewFestival] = useState({ name: '', startDate: '', venue: 'Main Sanctuary' });
 
-  useEffect(() => {
+  const [dashboardError, setDashboardError] = useState('');
+
+  const clearSessionAndGoToLogin = useCallback(() => {
+    localStorage.removeItem('csim_token');
+    localStorage.removeItem('csim_user');
+    localStorage.removeItem('admin_active_church_id');
+    router.replace('/admin/login');
+  }, [router]);
+
+  const loadDashboard = useCallback(() => {
     const token = localStorage.getItem('csim_token');
     if (!token) {
-      router.push('/login');
+      router.replace('/admin/login');
       return;
     }
-    api.get('/dashboard/stats').then((r) => setStats(r.data)).catch(() => router.push('/login'));
-    api.get('/announcements', { params: { churchCode: JSON.parse(localStorage.getItem('csim_user') || '{}')?.churchCode } }).then((r) => setAdminAnnouncements(Array.isArray(r.data) ? r.data : r.data?.announcements || [])).catch(() => { });
+    api
+      .get('/dashboard/stats')
+      .then((r) => setStats(r.data))
+      .catch((err: unknown) => {
+        // Only an expired/invalid session sends the user back to login. Any other failure
+        // (403 church scope, 5xx, timeout) is shown with a retry — redirecting here used to
+        // bounce /admin -> /login -> /admin forever.
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401) {
+          clearSessionAndGoToLogin();
+          return;
+        }
+        setDashboardError(
+          status === 403
+            ? 'Your account is not linked to an approved church yet. Please contact the Super Admin.'
+            : describeApiError(err, 'Could not load the dashboard.')
+        );
+      });
+    api
+      .get('/announcements', { params: { churchCode: JSON.parse(localStorage.getItem('csim_user') || '{}')?.churchCode } })
+      .then((r) => setAdminAnnouncements(Array.isArray(r.data) ? r.data : r.data?.announcements || []))
+      .catch(() => { });
+  }, [router, clearSessionAndGoToLogin]);
 
-  }, [router]);
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
 
   const handlePublishAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -287,10 +319,27 @@ export default function AdminDashboard() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('csim_token');
-    localStorage.removeItem('csim_user');
-    router.push('/login');
+    clearSessionAndGoToLogin();
   };
+
+  if (dashboardError) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center px-4">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-4">
+          <h1 className="text-lg font-bold text-[#0B1F3A]">Dashboard unavailable</h1>
+          <p className="text-sm text-slate-600">{dashboardError}</p>
+          <div className="flex gap-3 justify-center">
+            <button onClick={() => { setDashboardError(''); loadDashboard(); }} className="px-4 py-2 rounded-lg bg-[#0B1F3A] text-white text-sm font-semibold">
+              Try again
+            </button>
+            <button onClick={clearSessionAndGoToLogin} className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700">
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[#F8F5EE] min-h-[85vh] py-8 px-4">
